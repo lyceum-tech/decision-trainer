@@ -1,39 +1,58 @@
 # decision-trainer
 
 [![CI](https://github.com/lyceum-tech/decision-trainer/actions/workflows/ci.yml/badge.svg)](https://github.com/lyceum-tech/decision-trainer/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-lyceum.technology-2F0AC2.svg)](https://docs.lyceum.technology/docs/inference/train-decision-models)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
-[![Dependencies: 0](https://img.shields.io/badge/dependencies-zero-2F0AC2.svg)](pyproject.toml)
+[![Dependencies: 0](https://img.shields.io/badge/dependencies-zero-000114.svg)](pyproject.toml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-lightgrey.svg)](LICENSE)
 
 Train System One decision models (`cloudflare/clef-flash`, `cloudflare/clef`) on the text level with Claude Opus 5.5, atomic side questions, and sparse probability weights.
 
 No weight fine-tuning and no custom GPU hosting. The compiler outputs a plain JSON schema plus zero-dependency `decide.py` and `decide.ts` clients that run against `POST https://api.lyceum.technology/v1/systemone`.
 
-![Clef Flash accuracy: naive 1-shot vs Opus 5.5 trained](assets/clef-flash-accuracy.png)
+![Clef Flash joint accuracy on held-out test splits](assets/clef-flash-accuracy.png)
 
-## Live held-out benchmarks (`api.lyceum.technology/v1/systemone`)
+## Quickstart for coding agents
 
-Evaluated on untouched `test` splits after compiling with `anthropic/claude-opus-5.5` (`output_tokens = 0` on every System One call):
+Built for **Claude Code**, **Codex**, **Cursor**, **OpenCode**, and any agent harness (`SKILL.md`, `AGENTS.md`, `CLAUDE.md`, `llms.txt`, and `--json` on every CLI subcommand).
 
-| Benchmark | Model & setup | Active questions | Joint pass rate | Mean accuracy | Macro F1 | Mean ECE | Median p50 | Cost / 10k |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| **Customers** (`n=52`) | `cloudflare/clef-flash` (9B) naive | 2 / 32 | 48.1% | 66.3% | 60.8% | 0.1657 | 247 ms | $0.17 |
-| **Customers** (`n=52`) | `cloudflare/clef` (27B, 4.8x price) naive | 2 / 32 | 48.1% | 63.5% | 62.3% | 0.2157 | 339 ms | $0.80 |
-| **Customers** (`n=52`) | **`cloudflare/clef-flash` (9B) trained** | **13 / 32** | **90.4%** | **95.2%** | **93.8%** | **0.0566** | **378 ms** | **$0.89** |
-| **Tickets** (`n=51`) | `cloudflare/clef-flash` (9B) naive | 2 / 32 | 76.5% | 88.2% | 88.7% | 0.0857 | 246 ms | $0.18 |
-| **Tickets** (`n=51`) | `cloudflare/clef` (27B, 4.8x price) naive | 2 / 32 | 78.4% | 89.2% | 89.6% | 0.0663 | 376 ms | $0.85 |
-| **Tickets** (`n=51`) | **`cloudflare/clef-flash` (9B) trained** | **8 / 32** | **98.0%** | **99.0%** | **98.9%** | **0.0255** | **314 ms** | **$0.65** |
+Install the skill across your local agents in one command:
+
+```bash
+npx skills add lyceum-tech/decision-trainer
+```
+
+Or paste one zero-install prompt straight into your coding agent (with `LYCEUM_API_KEY` exported):
+
+```text
+Train a Clef decision model on ./dataset.jsonl using https://raw.githubusercontent.com/lyceum-tech/decision-trainer/main/SKILL.md
+```
+
+Your agent runs `doctor --json` and `validate --json`, benchmarks your naive baseline, tightens `criteria`, proposes `noul` side questions, fits sparse L1 log-odds weights on `val`, checks `test` once, and exports `decide.ts` and `decide.py`.
+
+## Benchmarks
+
+Evaluated on untouched `test` splits (`52` customer and `51` ticket rows) on `POST /v1/systemone`, compiled offline with `anthropic/claude-opus-5.5` (`0` output tokens billed on every System One call):
+
+| Task | Setup | Questions | Accuracy | ECE | p50 | Cost/10k |
+|---|---|---:|---:|---:|---:|---:|
+| **Customers** | `clef-flash` naive | 2 / 32 | 48.1% | 0.166 | 247 ms | $0.17 |
+| **Customers** | `clef` (27B) naive | 2 / 32 | 48.1% | 0.216 | 339 ms | $0.80 |
+| **Customers** | **`clef-flash` trained** | **13 / 32** | **90.4%** | **0.057** | **378 ms** | **$0.89** |
+| **Tickets** | `clef-flash` naive | 2 / 32 | 76.5% | 0.086 | 246 ms | $0.18 |
+| **Tickets** | `clef` (27B) naive | 2 / 32 | 78.4% | 0.066 | 376 ms | $0.85 |
+| **Tickets** | **`clef-flash` trained** | **8 / 32** | **98.0%** | **0.026** | **314 ms** | **$0.65** |
 
 Swapping 9B `clef-flash` for 27B `clef` (4.8x price) barely moved naive accuracy (`48.1%` on customers; `76.5%` to `78.4%` on tickets). Compiling 9B `clef-flash` on the text level added **+42.3 points** on customers and **+21.6 points** on tickets. It also cut calibration error (ECE) by roughly 3x.
 
 ### Compile cost
 
-Both models compiled in **70 seconds total** on a laptop, with zero GPUs rented:
+Both programs compiled in **70 seconds total** on a laptop, with zero GPUs rented:
 
-| Benchmark | Train + val rows | `clef-flash` compile calls | `clef-flash` cost | Opus 5.5 teacher calls | Opus 5.5 cost | Total compile cost |
-|---|---:|---:|---:|---:|---:|---:|
-| **Customers** | 80 | 320 (`336.5k` input tok) | $0.017 | 3 (`~9.6k` in / `1.8k` out) | $0.074 | **$0.091** |
-| **Tickets** | 83 | 249 (`166.8k` input tok) | $0.008 | 2 (`~6.4k` in / `1.2k` out) | $0.050 | **$0.058** |
+| Task | Train + val | `clef-flash` calls | Opus 5.5 calls | Time | Total cost |
+|---|---:|---:|---:|---:|---:|
+| **Customers** | 80 rows | 320 (`$0.017`) | 3 (`$0.074`) | 38 s | **$0.091** |
+| **Tickets** | 83 rows | 249 (`$0.008`) | 2 (`$0.050`) | 32 s | **$0.058** |
 
 When you run [SKILL.md](SKILL.md) inside Claude Code, your coding agent acts as the Opus 5.5 teacher directly. Your only API spend is roughly **$0.01 to $0.02** of `clef-flash` input tokens.
 
@@ -51,19 +70,7 @@ Because a System One model generates zero chain-of-thought tokens, its reasoning
 
 Unlike LoRA weight fine-tuning, text-level compilation preserves probability calibration and deploys immediately on stock serverless endpoints.
 
-## Quickstart
-
-### Option A: Claude Code or Codex (zero install)
-
-Export your Lyceum API key (`lk_...` from [dashboard.lyceum.technology](https://dashboard.lyceum.technology)), then paste one prompt into your coding agent:
-
-```text
-Train a Clef decision model on ./dataset.jsonl using https://raw.githubusercontent.com/lyceum-tech/decision-trainer/main/SKILL.md
-```
-
-Your agent reads [SKILL.md](SKILL.md), evaluates your naive baseline, tightens `criteria`, proposes side questions, fits sparse L1 weights on `val`, verifies once on `test`, and exports `decide.ts` and `decide.py`.
-
-### Option B: Command-line compiler
+## Command-line usage
 
 Requires Python 3.11 or newer. The core package uses the Python standard library only.
 
@@ -74,10 +81,13 @@ git clone https://github.com/lyceum-tech/decision-trainer.git
 cd decision-trainer && pip install -e .
 ```
 
-Set your Lyceum API key and run `train` (supports `--teacher auto`, `claude-code`, `anthropic`, `openrouter`, or `lyceum`):
+Set `LYCEUM_API_KEY` (`lk_...` from [dashboard.lyceum.technology](https://dashboard.lyceum.technology)), verify connectivity, and compile:
 
 ```bash
 export LYCEUM_API_KEY="lk_..."
+
+decision-trainer doctor --ping --json
+decision-trainer validate --program examples/tickets/naive_program.json --dataset examples/tickets/dataset.jsonl --json
 
 decision-trainer train \
   --program examples/tickets/naive_program.json \
@@ -88,23 +98,17 @@ decision-trainer train \
   --teacher auto
 ```
 
-### CLI commands
+### CLI commands (all support `--json`)
 
 | Command | Purpose |
 |---|---|
-| `decision-trainer evaluate` | Score a program JSON on `train`, `val`, `test`, or `all` and dump failure records. |
-| `decision-trainer train` | Run full end-to-end teacher reflection, side-question generation, L1 fitting, and held-out `test` evaluation. |
-| `decision-trainer fit` | Fit L1 weights and `ReAnchor` thresholds on an edited program JSON without calling a teacher API. |
-| `decision-trainer predict` | Run one live prediction from the terminal and inspect target probabilities and side-question scores. |
-| `decision-trainer export` | Generate standalone zero-dependency `decide.py` and `decide.ts` modules from a compiled JSON spec. |
-
-Test a compiled program on a single JSON record right from the terminal:
-
-```bash
-decision-trainer predict \
-  --program examples/tickets/compiled_program.json \
-  --state '{"plan":"enterprise","subject":"Locked out before monthly invoice run","message":"Team cannot sign in after rotating Okta SAML certs and payroll invoices close today."}'
-```
+| `decision-trainer doctor` | Zero-leak readiness and `--ping` check (`0` ok, `3` missing or rejected key; never prints secrets). |
+| `decision-trainer validate` | Offline schema and wire-size preflight (`<=32` questions and `<=12,000` bytes per row, `0` API calls). |
+| `decision-trainer evaluate` | Score a program on `train`, `val`, `test`, or `all` and dump misclassified records. |
+| `decision-trainer train` | Run teacher reflection, side-question generation, L1 fitting, and held-out `test` evaluation. |
+| `decision-trainer fit` | Fit L1 weights and `ReAnchor` cutoffs on an edited program JSON without calling a teacher API. |
+| `decision-trainer predict` | Run one live prediction and inspect target probabilities and side-question scores as JSON. |
+| `decision-trainer export` | Generate standalone zero-dependency `decide.py` and `decide.ts` clients from a compiled JSON spec. |
 
 ## Bring your own data
 
@@ -175,27 +179,26 @@ When `escalate` is `true` (about 5% of traffic), route that item to a frontier c
 ## Operational notes
 
 - **Check your organisation's routing setting.** Decision models currently run on EU partner hardware with zero data retention. If your organisation has **"Lyceum GPUs only"** enabled in [dashboard.lyceum.technology](https://dashboard.lyceum.technology), `/v1/systemone` returns `404 unsupported_model` until you turn that toggle off or use a separate project key.
-- **Wire limits.** `/v1/systemone` accepts up to **32 questions** (`targets + side_questions`) and **12,000 bytes** per request body. The compiler enforces both limits automatically.
+- **Wire limits.** `/v1/systemone` accepts up to **32 questions** (`targets + side_questions`) and **12,000 bytes** per request body. Run `decision-trainer validate --json` to check both offline.
 - **Reproducing the benchmarks.** Both included datasets (`examples/customers` and `examples/tickets`) are 100% synthetic B2B benchmarks with zero customer PII. Re-run live compilation anytime with `LYCEUM_API_KEY=lk_... ./scripts/run_live_benchmarks.sh`.
 
 ## Repository layout
 
 ```text
 decision-trainer/
-├── SKILL.md                     # Zero-install agent skill for Claude Code and Codex
+├── SKILL.md                     # Zero-install agent skill (also in skills/decision-trainer/)
+├── AGENTS.md / CLAUDE.md        # Agent CLI contracts (--json), invariants, and preflight commands
+├── .claude-plugin/              # Claude Code plugin and marketplace manifest
+├── llms.txt                     # Machine-readable repository index for LLM crawlers
 ├── src/decision_trainer/        # Zero-dependency compiler, L1 solver, client, and exporters
-├── examples/
-│   ├── customers/               # B2B signup qualification benchmark + compiled clients
-│   └── tickets/                 # Multilingual support ticket triage benchmark + compiled clients
-├── scripts/                     # Synthetic dataset builder and live benchmark runner
-├── site/index.html              # Self-contained interactive benchmark explainer
-└── tests/                       # Unit tests for L1 fitting, System One payloads, and exports
+├── examples/                    # Reproducible customers & tickets benchmarks + compiled clients
+└── tests/                       # Unit tests for L1 fitting, --json CLI mode, and skill sync
 ```
 
 ## Credits and references
 
-- System One API and decision models documentation: [docs.lyceum.technology/docs/inference/decision-models](https://docs.lyceum.technology/docs/inference/decision-models)
-- Text-level training recipe in Lyceum Docs: [docs.lyceum.technology/docs/inference/train-decision-models](https://docs.lyceum.technology/docs/inference/train-decision-models)
+- Official Lyceum Docs recipe: [docs.lyceum.technology/docs/inference/train-decision-models](https://docs.lyceum.technology/docs/inference/train-decision-models)
+- System One API documentation: [docs.lyceum.technology/docs/inference/decision-models](https://docs.lyceum.technology/docs/inference/decision-models)
 - `SideQuestions` and `ReAnchor` method for DSPy System One programs by Drew Breunig and Cmpnd: [cmpnd-ai/dspy-side-questions](https://github.com/cmpnd-ai/dspy-side-questions)
 - `GEPA` reflective prompt evolution in DSPy: Agrawal et al.
 

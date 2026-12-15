@@ -1,0 +1,21 @@
+# decision-trainer
+
+> Zero-dependency text-level compiler and agent skill for System One decision models (`cloudflare/clef-flash` and `cloudflare/clef` on `POST https://api.lyceum.technology/v1/systemone`). Uses Claude Opus 5.5 to sharpen option criteria, propose atomic yes/no side questions in the same request, fit sparse L1 log-odds weights, and export zero-dependency `decide.py` and `decide.ts` clients.
+
+## Key results (held-out test splits on `/v1/systemone`)
+
+- Customer signup qualification (`n=52`): `cloudflare/clef-flash` jumped from `48.1%` naive 1-shot to `90.4%` (`+42.3 pts`), ECE dropped `0.166 -> 0.057`, compile cost `$0.091`.
+- Support ticket triage (`n=51`): `cloudflare/clef-flash` jumped from `76.5%` naive 1-shot to `98.0%` (`+21.6 pts`), ECE dropped `0.086 -> 0.026`, compile cost `$0.058`.
+
+## Primary files for coding agents
+
+- [SKILL.md](https://raw.githubusercontent.com/lyceum-tech/decision-trainer/main/SKILL.md): Step-by-step agent skill workflow (`doctor --json`, `validate --json`, `evaluate --json`, `fit --json`, `export --json`).
+- [AGENTS.md](https://raw.githubusercontent.com/lyceum-tech/decision-trainer/main/AGENTS.md): CLI `--json` contracts, exit codes, and repository invariants.
+- [README.md](https://raw.githubusercontent.com/lyceum-tech/decision-trainer/main/README.md): Benchmarks, dataset JSONL and program JSON formats, and production integration.
+- [Lyceum Docs: Train decision models](https://docs.lyceum.technology/docs/inference/train-decision-models): Official recipe in Lyceum documentation.
+- [Lyceum Docs: Decision models API](https://docs.lyceum.technology/docs/inference/decision-models): `/v1/systemone` request/response schema, limits (`<=32` questions, `<=12,000` bytes), and pricing.
+
+## Examples
+
+- [examples/customers/compiled_program.json](https://raw.githubusercontent.com/lyceum-tech/decision-trainer/main/examples/customers/compiled_program.json): Compiled B2B signup qualification program (`13/32` active questions).
+- [examples/tickets/compiled_program.json](https://raw.githubusercontent.com/lyceum-tech/decision-trainer/main/examples/tickets/compiled_program.json): Compiled multilingual support ticket triage program (`8/32` active questions).

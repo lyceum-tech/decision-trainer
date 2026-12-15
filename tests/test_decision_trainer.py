@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -257,6 +258,50 @@ class DecisionTrainerTests(unittest.TestCase):
             self.assertGreater(report["test_comparison"]["delta"]["joint_accuracy_pts"], 20.0)
             self.assertTrue((ex_dir / "decide.py").exists())
             self.assertTrue((ex_dir / "decide.ts").exists())
+
+        # Agent-ready manifest & skill sync check
+        root_skill = (repo_root / "SKILL.md").read_text(encoding="utf-8")
+        pkg_skill = (repo_root / "skills" / "decision-trainer" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(root_skill, pkg_skill, "SKILL.md and skills/decision-trainer/SKILL.md must match")
+        self.assertTrue((repo_root / "AGENTS.md").exists())
+        self.assertTrue((repo_root / "CLAUDE.md").exists())
+        self.assertTrue((repo_root / "llms.txt").exists())
+        plugin_meta = json.loads((repo_root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(plugin_meta["name"], "decision-trainer")
+
+        # Agent CLI --json mode check (validate + doctor)
+        val_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "decision_trainer.cli",
+                "validate",
+                "--program",
+                str(repo_root / "examples" / "tickets" / "compiled_program.json"),
+                "--dataset",
+                str(repo_root / "examples" / "tickets" / "dataset.jsonl"),
+                "--json",
+            ],
+            env={**os.environ, "PYTHONPATH": str(repo_root / "src")},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        val_json = json.loads(val_proc.stdout)
+        self.assertTrue(val_json["ok"])
+        self.assertEqual(val_json["problems"], [])
+
+        dummy_key = "lk_" + "dummy_do_not_print"
+        doc_proc = subprocess.run(
+            [sys.executable, "-m", "decision_trainer.cli", "doctor", "--json"],
+            env={**os.environ, "PYTHONPATH": str(repo_root / "src"), "LYCEUM_API_KEY": dummy_key},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertNotIn(dummy_key, doc_proc.stdout)
+        doc_json = json.loads(doc_proc.stdout)
+        self.assertTrue(doc_json["lyceum_api_key_configured"])
 
         # Public-release hygiene check: zero secrets and zero em dashes in prose/HTML
         secret_re = re.compile(r"\b(lk_[A-Za-z0-9_-]{12,}|sk-ant-[A-Za-z0-9_-]{12,}|sk-or-v1-[A-Za-z0-9_-]{12,}|gh[po]_[A-Za-z0-9]{16,})\b")
