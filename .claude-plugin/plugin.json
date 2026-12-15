@@ -1,0 +1,18 @@
+{
+  "name": "decision-trainer",
+  "version": "0.1.0",
+  "description": "Train System One decision models (Clef and Clef Flash) on the text level with Claude Opus 5.5, side questions, and sparse L1 probability weights.",
+  "author": {
+    "name": "Lyceum Technology",
+    "url": "https://lyceum.technology"
+  },
+  "repository": "https://github.com/lyceum-tech/decision-trainer",
+  "license": "Apache-2.0",
+  "keywords": [
+    "decision-models",
+    "system-one",
+    "clef",
+    "prompt-optimization",
+    "calibration"
+  ]
+}

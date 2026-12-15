@@ -1,0 +1,14 @@
+{
+  "name": "lyceum-decision-trainer",
+  "owner": {
+    "name": "Lyceum Technology",
+    "email": "engineering@lyceum.technology"
+  },
+  "plugins": [
+    {
+      "name": "decision-trainer",
+      "source": "./",
+      "description": "Train System One decision models (Clef and Clef Flash) on the text level using Claude Opus 5.5, side questions, and sparse L1 probability weights."
+    }
+  ]
+}

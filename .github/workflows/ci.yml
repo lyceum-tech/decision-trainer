@@ -29,10 +29,11 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 
-      - name: Verify CLI commands and exported runtimes
+      - name: Verify agent-ready CLI (--json) and exported runtimes
         run: |
           decision-trainer --help > /dev/null
-          for sub in evaluate fit train export predict; do
+          for sub in doctor validate evaluate fit train export predict; do
             decision-trainer "$sub" --help > /dev/null
           done
+          decision-trainer validate --program examples/tickets/compiled_program.json --dataset examples/tickets/dataset.jsonl --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] is True"
           python -m py_compile examples/customers/decide.py examples/tickets/decide.py
