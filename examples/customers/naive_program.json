@@ -1,0 +1,26 @@
+{
+  "name": "customer_qualification",
+  "model": "cloudflare/clef-flash",
+  "api_base": "https://api.lyceum.technology/v1/systemone",
+  "description": "Classify inbound B2B AI cloud signups into qualification tiers and flag urgent sales follow-ups.",
+  "targets": [
+    {
+      "name": "tier",
+      "type": "choice",
+      "instructions": "How should we classify this new B2B signup?",
+      "criteria": {
+        "qualify": "Good potential customer to book a call with",
+        "nurture": "Possible future customer, keep in self-serve",
+        "disqualify": "Not a customer for our product"
+      }
+    },
+    {
+      "name": "fast_track",
+      "type": "noul",
+      "instructions": "Should an engineer reach out today to book a technical call?"
+    }
+  ],
+  "side_questions": [],
+  "heads": {},
+  "metadata": {}
+}

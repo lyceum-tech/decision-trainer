@@ -1,0 +1,273 @@
+{
+  "program_name": "customer_qualification",
+  "model": "cloudflare/clef-flash",
+  "api_base": "https://api.lyceum.technology/v1/systemone",
+  "naive_questions_count": 2,
+  "compiled_questions_count": 13,
+  "active_side_questions": [
+    {
+      "name": "company_sells_llm_endpoints_or_gpus",
+      "type": "noul",
+      "instructions": "Does the company description say the company itself sells, leases, brokers, or finances LLM endpoints, inference APIs, GPU clusters, or GPU hardware?"
+    },
+    {
+      "name": "note_offers_capacity_or_reviews_vendor_catalogue",
+      "type": "noul",
+      "instructions": "Does the intake_note offer GPU allocation or capacity to us, or only mention checking our schema format, model catalogue, or offering rather than describing the signup's own workload?"
+    },
+    {
+      "name": "note_states_production_token_volume",
+      "type": "noul",
+      "instructions": "Does the intake_note give a concrete production usage figure, such as a number of daily or monthly tokens, requests, or users?"
+    },
+    {
+      "name": "note_names_dated_deadline_or_this_week",
+      "type": "noul",
+      "instructions": "Does the intake_note name a specific near-term deadline or timeframe, such as 'this week', 'before Q1 audit', a launch date, or a release date?"
+    },
+    {
+      "name": "company_is_non_software_business",
+      "type": "noul",
+      "instructions": "Is the company described as a non-software business, such as a utility, manufacturer, retailer, or other traditional industry, rather than a software or AI product company?"
+    },
+    {
+      "name": "note_states_monthly_inference_spend",
+      "type": "noul",
+      "instructions": "Does the intake_note state a concrete current spend amount on AI or inference APIs, such as a dollar or euro figure per month?"
+    },
+    {
+      "name": "note_says_actively_benchmarking_or_migrating_now",
+      "type": "noul",
+      "instructions": "Does the intake_note say the signup is benchmarking, evaluating, or migrating models right now or currently, rather than planning to look later?"
+    },
+    {
+      "name": "role_is_staff_senior_or_principal_engineer",
+      "type": "noul",
+      "instructions": "Does the role title include Staff, Senior, Principal, Lead, or Platform Engineer?"
+    },
+    {
+      "name": "note_only_gathering_info_for_workshop_or_research",
+      "type": "noul",
+      "instructions": "Does the intake_note say the signup is only gathering information, researching vendors, or preparing a workshop or presentation, with no specific workload described?"
+    },
+    {
+      "name": "role_is_analyst_or_innovation_explorer",
+      "type": "noul",
+      "instructions": "Is the role title an analyst, innovation, strategy, or research position rather than an engineering or executive position?"
+    },
+    {
+      "name": "note_names_specific_ai_use_case",
+      "type": "noul",
+      "instructions": "Does the intake_note name a specific AI use case the company runs, such as ticket routing, search, chat support, or document extraction?"
+    }
+  ],
+  "history": [
+    {
+      "stage": "1_naive_baseline",
+      "accepted": true,
+      "val_joint_accuracy": 0.3438,
+      "val_mean_accuracy": 0.5938,
+      "val_mean_f1": 0.5068,
+      "val_ece": 0.1505,
+      "val_objective": 0.43883,
+      "active_questions": 2
+    },
+    {
+      "stage": "1b_reanchor_only",
+      "accepted": true,
+      "val_joint_accuracy": 0.5,
+      "val_mean_accuracy": 0.6719,
+      "val_mean_f1": 0.6194,
+      "val_ece": 0.0989,
+      "val_objective": 0.56479,
+      "active_questions": 2
+    },
+    {
+      "stage": "2_criteria_sharpening",
+      "accepted": true,
+      "val_joint_accuracy": 0.9062,
+      "val_mean_accuracy": 0.9375,
+      "val_mean_f1": 0.926,
+      "val_ece": 0.1217,
+      "val_objective": 0.91416,
+      "active_questions": 2
+    },
+    {
+      "stage": "3_side_questions_round_1",
+      "proposed_count": 6,
+      "kept_side_questions": [
+        "company_sells_llm_endpoints_or_gpus",
+        "note_offers_capacity_or_reviews_vendor_catalogue",
+        "note_states_production_token_volume",
+        "note_names_dated_deadline_or_this_week",
+        "company_is_non_software_business"
+      ],
+      "pruned_side_questions": [
+        "note_is_general_info_gathering"
+      ],
+      "accepted": true,
+      "val_joint_accuracy": 0.9375,
+      "val_mean_accuracy": 0.9688,
+      "val_mean_f1": 0.9665,
+      "val_ece": 0.0697,
+      "val_objective": 0.95117,
+      "active_questions": 7
+    },
+    {
+      "stage": "3_side_questions_round_2",
+      "proposed_count": 6,
+      "kept_side_questions": [
+        "company_sells_llm_endpoints_or_gpus",
+        "note_offers_capacity_or_reviews_vendor_catalogue",
+        "note_states_production_token_volume",
+        "note_names_dated_deadline_or_this_week",
+        "company_is_non_software_business",
+        "note_states_monthly_inference_spend",
+        "note_says_actively_benchmarking_or_migrating_now",
+        "role_is_staff_senior_or_principal_engineer",
+        "note_only_gathering_info_for_workshop_or_research",
+        "role_is_analyst_or_innovation_explorer",
+        "note_names_specific_ai_use_case"
+      ],
+      "pruned_side_questions": [],
+      "accepted": true,
+      "val_joint_accuracy": 1.0,
+      "val_mean_accuracy": 1.0,
+      "val_mean_f1": 1.0,
+      "val_ece": 0.0852,
+      "val_objective": 0.99772,
+      "active_questions": 13
+    }
+  ],
+  "test_comparison": {
+    "naive": {
+      "metrics": {
+        "joint_accuracy": 0.4808,
+        "mean_accuracy": 0.6634,
+        "mean_macro_f1": 0.6084,
+        "mean_brier": 0.1883,
+        "mean_ece": 0.1657,
+        "n": 52
+      },
+      "per_target": {
+        "tier": {
+          "accuracy": 0.6154,
+          "macro_f1": 0.5315,
+          "brier": 0.1848,
+          "ece": 0.2095,
+          "n": 52,
+          "correct": 32
+        },
+        "fast_track": {
+          "accuracy": 0.7115,
+          "macro_f1": 0.6854,
+          "brier": 0.1919,
+          "ece": 0.1219,
+          "n": 52,
+          "correct": 37
+        }
+      },
+      "telemetry": {
+        "calls": 52,
+        "cache_hits": 0,
+        "total_items": 52,
+        "input_tokens": 17268,
+        "output_tokens": 0,
+        "avg_input_tokens": 332.1,
+        "p50_latency_ms": 246.6,
+        "p95_latency_ms": 321.4,
+        "total_cost_usd": 0.000863,
+        "est_cost_per_10k_usd": 0.166
+      }
+    },
+    "compiled": {
+      "metrics": {
+        "joint_accuracy": 0.9038,
+        "mean_accuracy": 0.9519,
+        "mean_macro_f1": 0.9378,
+        "mean_brier": 0.0382,
+        "mean_ece": 0.0566,
+        "n": 52
+      },
+      "per_target": {
+        "tier": {
+          "accuracy": 0.9615,
+          "macro_f1": 0.9506,
+          "brier": 0.019,
+          "ece": 0.0336,
+          "n": 52,
+          "correct": 50
+        },
+        "fast_track": {
+          "accuracy": 0.9423,
+          "macro_f1": 0.925,
+          "brier": 0.0574,
+          "ece": 0.0797,
+          "n": 52,
+          "correct": 49
+        }
+      },
+      "telemetry": {
+        "calls": 52,
+        "cache_hits": 0,
+        "total_items": 52,
+        "input_tokens": 92096,
+        "output_tokens": 0,
+        "avg_input_tokens": 1771.1,
+        "p50_latency_ms": 377.7,
+        "p95_latency_ms": 493.3,
+        "total_cost_usd": 0.004605,
+        "est_cost_per_10k_usd": 0.8855
+      }
+    },
+    "delta": {
+      "joint_accuracy_pts": 42.3,
+      "mean_accuracy_pts": 28.85,
+      "mean_macro_f1_pts": 32.94,
+      "mean_ece_change": -0.1091,
+      "mean_brier_change": -0.1501
+    },
+    "naive_clef_27b": {
+      "model": "cloudflare/clef",
+      "metrics": {
+        "joint_accuracy": 0.4808,
+        "mean_accuracy": 0.6346,
+        "mean_macro_f1": 0.6225,
+        "mean_brier": 0.1966,
+        "mean_ece": 0.2157,
+        "n": 52
+      },
+      "per_target": {
+        "tier": {
+          "accuracy": 0.6731,
+          "macro_f1": 0.6564,
+          "brier": 0.1492,
+          "ece": 0.1671,
+          "n": 52,
+          "correct": 35
+        },
+        "fast_track": {
+          "accuracy": 0.5962,
+          "macro_f1": 0.5887,
+          "brier": 0.2441,
+          "ece": 0.2644,
+          "n": 52,
+          "correct": 31
+        }
+      },
+      "telemetry": {
+        "calls": 52,
+        "cache_hits": 0,
+        "total_items": 52,
+        "input_tokens": 17268,
+        "output_tokens": 0,
+        "avg_input_tokens": 332.1,
+        "p50_latency_ms": 338.7,
+        "p95_latency_ms": 454.0,
+        "total_cost_usd": 0.004144,
+        "est_cost_per_10k_usd": 0.797
+      }
+    }
+  },
+  "evaluation_source": "live:https://api.lyceum.technology/v1/systemone"
+}

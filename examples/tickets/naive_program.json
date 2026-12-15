@@ -1,0 +1,28 @@
+{
+  "name": "support_ticket_triage",
+  "model": "cloudflare/clef-flash",
+  "api_base": "https://api.lyceum.technology/v1/systemone",
+  "description": "Route multilingual B2B cloud support tickets to the owning team and flag true urgent blockers.",
+  "targets": [
+    {
+      "name": "team",
+      "type": "choice",
+      "instructions": "Which team should handle this support ticket?",
+      "criteria": {
+        "access_sso": "Login, accounts, and permissions",
+        "api_reliability": "API errors and performance",
+        "billing": "Invoices, charges, and pricing",
+        "security_dpa": "Privacy, compliance, and legal",
+        "product_howto": "Documentation and SDK usage questions"
+      }
+    },
+    {
+      "name": "urgent",
+      "type": "noul",
+      "instructions": "Is this ticket urgent and needing same-day action?"
+    }
+  ],
+  "side_questions": [],
+  "heads": {},
+  "metadata": {}
+}

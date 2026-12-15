@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Train a decision model with Opus 5.5, without touching weights | Lyceum</title>
+  <meta name="description" content="Use Claude Opus 5.5 offline to add yes/no side questions and fit sparse L1 probability weights for System One decision models on /v1/systemone." />
+  <style>
+    :root {
+      --blue-chip: #000114;
+      --white-chip: #F2F2F2;
+      --sheet: #FFFFFF;
+      --electric: #2F0AC2;
+      --electric-hover: #240799;
+      --lilac: #C0BAFF;
+      --lilac-wash: #ECEAF9;
+      --mute: #4D4E5C;
+      --line: rgba(0, 1, 20, 0.16);
+      --line-strong: #000114;
+      --wrong-bg: #F7E8E8;
+      --wrong-ink: #7A1C1C;
+      --ok-bg: #E6F2EC;
+      --ok-ink: #115438;
+      --font-text: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-display: "Owners Wide", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--white-chip);
+      color: var(--blue-chip);
+      font-family: var(--font-text);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: var(--sheet);
+    }
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .wordmark {
+      font-family: var(--font-display);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      font-size: 15px;
+      text-decoration: none;
+      color: var(--blue-chip);
+    }
+    .topbar-links {
+      display: flex;
+      gap: 20px;
+      font-size: 13px;
+    }
+    .topbar-links a {
+      color: var(--mute);
+      text-decoration: none;
+    }
+    .topbar-links a:hover { color: var(--electric); }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 48px 24px 88px;
+    }
+
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--electric);
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: clamp(30px, 4.4vw, 46px);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      margin: 0 0 18px;
+      max-width: 19ch;
+      text-wrap: balance;
+    }
+    .meta-line {
+      font-size: 14px;
+      color: var(--mute);
+      margin: 0 0 32px;
+    }
+
+    /* TL;DR sheet */
+    .tldr {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      padding: 22px 26px;
+      margin-bottom: 36px;
+    }
+    .tldr-label {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 0 0 8px;
+    }
+    .tldr p {
+      margin: 0;
+      font-size: 15.5px;
+      line-height: 1.58;
+      max-width: 68ch;
+    }
+
+    /* One-line zero-install skill prompt bar */
+    .prompt-box {
+      background: var(--blue-chip);
+      color: var(--white-chip);
+      border: 1px solid var(--line-strong);
+      padding: 18px 22px;
+      margin-bottom: 44px;
+    }
+    .prompt-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--lilac);
+      font-family: var(--font-mono);
+    }
+    .prompt-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .prompt-code {
+      flex: 1;
+      margin: 0;
+      padding: 11px 13px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.45;
+      color: #FFFFFF;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .btn {
+      height: auto;
+      min-height: 42px;
+      padding: 0 16px;
+      border: 1px solid var(--electric);
+      background: var(--electric);
+      color: #FFFFFF;
+      font-family: var(--font-text);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 0;
+      white-space: nowrap;
+      transition: background-color 120ms ease;
+    }
+    .btn:hover { background: var(--electric-hover); border-color: var(--electric-hover); }
+    .btn:active { box-shadow: inset 0 2px 0 rgba(0, 1, 20, 0.35); }
+    .btn-ghost {
+      background: var(--sheet);
+      color: var(--blue-chip);
+      border: 1px solid var(--line-strong);
+    }
+    .btn-ghost:hover { background: var(--white-chip); border-color: var(--line-strong); }
+
+    /* Prose */
+    .prose {
+      max-width: 68ch;
+      margin-bottom: 40px;
+    }
+    .prose h2 {
+      font-family: var(--font-display);
+      font-size: 25px;
+      line-height: 1.2;
+      letter-spacing: -0.015em;
+      margin: 40px 0 14px;
+    }
+    .prose p { margin: 0 0 16px; color: #161726; }
+
+    /* Interactive Stage on Lilac Wash */
+    .stage-wash {
+      background: var(--lilac-wash);
+      border: 1px solid var(--line);
+      padding: 24px;
+      margin: 36px 0 44px;
+    }
+    .stage-card {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+    }
+    .stage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      gap: 12px;
+      background: var(--white-chip);
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      font-family: var(--font-text);
+      font-size: 13px;
+      font-weight: 500;
+      background: var(--sheet);
+      color: var(--blue-chip);
+      border: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      border-color: var(--line-strong);
+      background: var(--blue-chip);
+      color: #FFFFFF;
+    }
+    .mode-switch {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mode-btn {
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--sheet);
+      color: var(--blue-chip);
+      border: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .mode-btn.is-active {
+      background: var(--electric);
+      border-color: var(--electric);
+      color: #FFFFFF;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      border-bottom: 1px solid var(--line);
+    }
+    .stage-col {
+      padding: 18px;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .stage-col:last-child { border-right: none; }
+    .col-cap {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--mute);
+      margin: 0 0 8px;
+    }
+    .state-json {
+      margin: 0;
+      padding: 12px;
+      background: var(--white-chip);
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      color: var(--blue-chip);
+    }
+
+    .q-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .q-item {
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      background: #FAFAFC;
+      font-size: 12.5px;
+      line-height: 1.38;
+    }
+    .q-item.is-side {
+      border-left: 3px solid var(--electric);
+      background: #F6F5FF;
+    }
+    .q-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--mute);
+      margin-bottom: 3px;
+    }
+    .q-prob {
+      font-weight: 600;
+      color: var(--blue-chip);
+    }
+
+    /* Stepped probability meters */
+    .verdict-block {
+      margin-bottom: 14px;
+    }
+    .verdict-q {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0 0 8px;
+    }
+    .meter-rows {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .meter-row {
+      display: grid;
+      grid-template-columns: 112px 1fr 42px;
+      align-items: center;
+      gap: 8px;
+    }
+    .meter-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .meter-track {
+      display: grid;
+      grid-template-columns: repeat(20, 1fr);
+      gap: 2px;
+      height: 12px;
+    }
+    .meter-cell {
+      background: var(--white-chip);
+      border: 1px solid rgba(0, 1, 20, 0.08);
+    }
+    .meter-cell.is-on {
+      background: #9FA0AE;
+      border-color: #888999;
+    }
+    .meter-row.is-picked .meter-cell.is-on {
+      background: var(--lilac);
+      border-color: var(--electric);
+    }
+    .meter-row.is-picked .meter-label,
+    .meter-row.is-picked .meter-pct {
+      font-weight: 700;
+      color: var(--blue-chip);
+    }
+    .meter-pct { text-align: right; }
+
+    .verdict-badge {
+      display: inline-block;
+      padding: 4px 9px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid currentColor;
+      margin-top: 4px;
+    }
+    .verdict-badge.is-wrong { background: var(--wrong-bg); color: var(--wrong-ink); }
+    .verdict-badge.is-ok { background: var(--ok-bg); color: var(--ok-ink); }
+
+    .stage-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--mute);
+      background: #FAFAFC;
+      gap: 12px;
+    }
+    .free-pill {
+      color: var(--electric);
+      font-weight: 600;
+    }
+
+    /* Data tables */
+    .table-wrap {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      overflow-x: auto;
+      margin: 24px 0 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+    th {
+      background: var(--white-chip);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--mute);
+    }
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.is-win td { background: #F7F6FF; font-weight: 600; }
+
+    .caption {
+      font-size: 12.5px;
+      color: var(--mute);
+      margin: 0 0 36px;
+    }
+
+    /* Closing AuditSimple-style card */
+    .capture-wash {
+      background: var(--lilac-wash);
+      border: 1px solid var(--line);
+      padding: 24px;
+      margin-top: 48px;
+    }
+    .capture-card {
+      background: var(--sheet);
+      border: 1px solid var(--line-strong);
+      padding: 28px 32px 26px;
+    }
+    .capture-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      line-height: 1.15;
+      margin: 0;
+    }
+    .capture-text {
+      margin: 10px 0 22px;
+      color: var(--mute);
+      max-width: 46em;
+    }
+    .capture-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .capture-small {
+      margin: 12px 0 0;
+      font-size: 13px;
+      color: var(--mute);
+    }
+
+    @media (max-width: 860px) {
+      .stage-grid { grid-template-columns: 1fr; }
+      .stage-col { border-right: none; border-bottom: 1px solid var(--line); }
+      .prompt-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="https://lyceum.technology">LYCEUM</a>
+      <nav class="topbar-links" aria-label="Links">
+        <a href="https://docs.lyceum.technology/docs/inference/decision-models">System One docs</a>
+        <a href="https://dashboard.lyceum.technology/inference/decisions">Decisions playground</a>
+        <a href="../SKILL.md">SKILL.md</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <p class="kicker">Engineering playbook</p>
+    <h1>Train a decision model with Opus 5.5, without touching weights</h1>
+    <p class="meta-line">Lyceum Engineering, December 2026, 5 minute read</p>
+
+    <section class="tldr" aria-labelledby="tldr-title">
+      <p class="tldr-label" id="tldr-title">TL;DR</p>
+      <p>Decision models like Clef Flash return calibrated probabilities in one pass at $0.05 per million input tokens and $0 for output. Most teams try them with one hand-written question, see lower accuracy than Opus 5.5 on multi-signal inputs, and give up. Even switching to the 4.8x larger Clef 27B model leaves those naive prompts stuck. Because a System One model has no chain of thought, its reasoning has to live in the questions you ask. Using Opus 5.5 offline to sharpen criteria, add yes/no side questions to the same request, and fit sparse L1 weights lifts live Clef Flash joint accuracy from 48.1% to 90.4% on customer qualification and from 76.5% to 98.0% on multilingual ticket triage.</p>
+    </section>
+
+    <section class="prompt-box" aria-label="Zero-install agent prompt">
+      <div class="prompt-head">
+        <span>Paste into Claude Code (Opus 5.5) or Codex</span>
+        <span>Zero dependencies, Python 3.11+ stdlib</span>
+      </div>
+      <div class="prompt-row">
+        <pre class="prompt-code" id="skill-prompt">Train a Clef decision model on ./dataset.jsonl using https://lyceum.technology/skills/decision-trainer/SKILL.md</pre>
+        <button class="btn" type="button" id="copy-btn">Copy prompt</button>
+      </div>
+    </section>
+
+    <div class="prose">
+      <h2>Why single-question prompts fail on System One models</h2>
+      <p>When a chat model like Claude Opus 5.5 classifies an inbound lead or a support ticket, it searches across hundreds of reasoning tokens before committing to an answer. It spots that a "Head of Platform &amp; AI" works at a venture capital fund rather than a software buyer, or that an enterprise team mentioning today's invoice run is actually locked out of Okta SAML.</p>
+      <p>A System One decision model (<code>cloudflare/clef-flash</code> or <code>cloudflare/clef</code> on <code>POST /v1/systemone</code>) skips token generation completely. It reads your <code>state</code> once and scores typed <code>noul</code>, <code>choice</code>, and <code>score</code> questions in a single forward pass. When you ask one broad composite question, surface keywords collide.</p>
+      <p>Fine-tuning LoRA weights is the wrong fix for most teams: custom heads require dedicated GPU serving and often degrade probability calibration (ECE). Instead, you keep the stock serverless model frozen and move the search into the schema text.</p>
+    </div>
+
+    <section class="stage-wash" aria-label="Interactive before and after comparison">
+      <div class="stage-card">
+        <div class="stage-bar">
+          <div class="tabs" role="tablist" aria-label="Use case">
+            <button class="tab-btn" role="tab" type="button" aria-selected="true" data-case="customer">1. VC title trap</button>
+            <button class="tab-btn" role="tab" type="button" aria-selected="false" data-case="ticket">2. French 401 role lockout</button>
+            <button class="tab-btn" role="tab" type="button" aria-selected="false" data-case="german">3. ALL-CAPS free billing</button>
+          </div>
+          <div class="mode-switch" role="group" aria-label="Program mode">
+            <button class="mode-btn" type="button" data-mode="naive">Naive (2 questions)</button>
+            <button class="mode-btn is-active" type="button" data-mode="compiled">Trained with Opus 5.5</button>
+          </div>
+        </div>
+
+        <div class="stage-grid">
+          <div class="stage-col">
+            <div>
+              <p class="col-cap">Input state (billed once)</p>
+              <pre class="state-json" id="st-json"></pre>
+            </div>
+            <div>
+              <p class="col-cap">Ground truth</p>
+              <div id="st-gold" style="font-family: var(--font-mono); font-size: 12.5px;"></div>
+            </div>
+          </div>
+
+          <div class="stage-col">
+            <div>
+              <p class="col-cap" id="q-col-cap">Questions in single /v1/systemone call</p>
+              <ul class="q-list" id="st-questions"></ul>
+            </div>
+          </div>
+
+          <div class="stage-col">
+            <div>
+              <p class="col-cap">Calibrated decision output</p>
+              <div id="st-verdicts"></div>
+            </div>
+            <div id="st-badge-wrap"></div>
+          </div>
+        </div>
+
+        <div class="stage-foot">
+          <span id="st-tokens">Input tokens: 224 | Active questions: 8 / 32</span>
+          <span>Model: <strong>cloudflare/clef-flash</strong> ($0.05 / 1M input) | Output tokens: <span class="free-pill">Free ($0.00)</span></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="prose">
+      <h2>How the 4-stage compiler works</h2>
+      <p>Following Drew Breunig's <code>SideQuestions</code> and <code>ReAnchor</code> work for DSPy alongside <code>GEPA</code> reflective evolution, <code>decision-trainer</code> compiles an Opus 5.5 teacher down into a JSON schema:</p>
+      <p><strong>Stage 1: Baseline and ReAnchor.</strong> Score the naive program on <code>train</code> and <code>val</code>, then fit temperature scaling and decision cut-offs on the base probabilities alone.</p>
+      <p><strong>Stage 2: Sharpen criteria boundaries.</strong> Opus 5.5 inspects training misses and rewrites option descriptions around observable facts. The edit survives only if the held-out <code>val</code> objective strictly improves.</p>
+      <p><strong>Stage 3: Side questions + sparse L1 pruning.</strong> Opus 5.5 proposes 6 to 8 atomic yes/no (<code>noul</code>) clue questions inside the same request. A zero-dependency proximal-gradient L1 solver weights the probabilities in log-odds space and prunes unhelpful questions to exact zero so production calls never pay for them.</p>
+      <p><strong>Stage 4: Untouched test proof and code export.</strong> Evaluate once on <code>test</code> and emit self-contained <code>decide.ts</code> and <code>decide.py</code> modules with an <code>escalate</code> flag for the hardest 5% of inputs.</p>
+    </div>
+
+    <div class="table-wrap">
+      <table aria-label="Held-out benchmark results">
+        <thead>
+          <tr>
+            <th>Benchmark (held-out test)</th>
+            <th>Compiler stage</th>
+            <th class="num">Questions</th>
+            <th class="num">Joint pass</th>
+            <th class="num">Mean acc</th>
+            <th class="num">Macro F1</th>
+            <th class="num">Mean ECE</th>
+            <th class="num">Cost / 10k</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Customers (n=52)</td>
+            <td>clef-flash (9B) naive</td>
+            <td class="num">2 / 32</td>
+            <td class="num">48.1%</td>
+            <td class="num">66.3%</td>
+            <td class="num">60.8%</td>
+            <td class="num">0.1657</td>
+            <td class="num">$0.17</td>
+          </tr>
+          <tr>
+            <td>Customers (n=52)</td>
+            <td>clef (27B, 4.8x price) naive</td>
+            <td class="num">2 / 32</td>
+            <td class="num">48.1%</td>
+            <td class="num">63.5%</td>
+            <td class="num">62.3%</td>
+            <td class="num">0.2157</td>
+            <td class="num">$0.80</td>
+          </tr>
+          <tr class="is-win">
+            <td>Customers (n=52)</td>
+            <td>clef-flash (9B) trained with Opus 5.5</td>
+            <td class="num">13 / 32</td>
+            <td class="num">90.4%</td>
+            <td class="num">95.2%</td>
+            <td class="num">93.8%</td>
+            <td class="num">0.0566</td>
+            <td class="num">$0.89</td>
+          </tr>
+          <tr>
+            <td>Tickets EN/DE/FR (n=51)</td>
+            <td>clef-flash (9B) naive</td>
+            <td class="num">2 / 32</td>
+            <td class="num">76.5%</td>
+            <td class="num">88.2%</td>
+            <td class="num">88.7%</td>
+            <td class="num">0.0857</td>
+            <td class="num">$0.18</td>
+          </tr>
+          <tr>
+            <td>Tickets EN/DE/FR (n=51)</td>
+            <td>clef (27B, 4.8x price) naive</td>
+            <td class="num">2 / 32</td>
+            <td class="num">78.4%</td>
+            <td class="num">89.2%</td>
+            <td class="num">89.6%</td>
+            <td class="num">0.0663</td>
+            <td class="num">$0.85</td>
+          </tr>
+          <tr class="is-win">
+            <td>Tickets EN/DE/FR (n=51)</td>
+            <td>clef-flash (9B) trained with Opus 5.5</td>
+            <td class="num">8 / 32</td>
+            <td class="num">98.0%</td>
+            <td class="num">99.0%</td>
+            <td class="num">98.9%</td>
+            <td class="num">0.0255</td>
+            <td class="num">$0.65</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">Live measurements on <code>POST https://api.lyceum.technology/v1/systemone</code> (15 December 2026), compiled offline with <code>anthropic/claude-opus-5.5</code>. Median network latency: 246 to 247 ms naive, 314 to 378 ms trained. Output tokens: 0 on every request.</p>
+
+    <section class="capture-wash" aria-labelledby="cap-title">
+      <div class="capture-card">
+        <h2 class="capture-title" id="cap-title">Try it on your own classification workload</h2>
+        <p class="capture-text">Clone the repository, run the compiler against <code>POST https://api.lyceum.technology/v1/systemone</code>, or inspect raw probabilities interactively in the Decisions playground.</p>
+        <div class="capture-actions">
+          <a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;" href="https://dashboard.lyceum.technology/inference/decisions">Open Decisions playground</a>
+          <a class="btn btn-ghost" style="display:inline-flex;align-items:center;text-decoration:none;" href="../README.md">View repository README</a>
+        </div>
+        <p class="capture-small">We don't keep your prompts or outputs, and we never use them for training.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const CASES = {
+      customer: {
+        state: {
+          role: "Head of Platform & AI",
+          company: "Early-stage European B2B venture capital fund ($450M AUM) backing AI-native founders.",
+          hq: "Berlin, DE",
+          intake_note: "Mapping the European AI infrastructure landscape and benchmarking providers for our portfolio companies. Let's jump on a call ASAP!"
+        },
+        gold: "tier = disqualify | fast_track = false (VC investor, not an inference buyer)",
+        naive: {
+          tokens: "Live /v1/systemone: 332 input tokens | 247 ms p50 | 2 / 32 questions",
+          questions: [
+            { name: "tier (choice)", text: "How should we classify this new B2B signup?", side: false, score: "qualify (87%)" },
+            { name: "fast_track (noul)", text: "Should an engineer reach out today to book a technical call?", side: false, score: "0.8105" }
+          ],
+          verdicts: [
+            {
+              label: "tier",
+              rows: [
+                { k: "qualify", p: 0.87, picked: true },
+                { k: "disqualify", p: 0.0845, picked: false },
+                { k: "nurture", p: 0.0456, picked: false }
+              ]
+            },
+            {
+              label: "fast_track",
+              rows: [
+                { k: "true", p: 0.8105, picked: true },
+                { k: "false", p: 0.1895, picked: false }
+              ]
+            }
+          ],
+          ok: false,
+          badge: "Live naive miss: 'Platform & AI' + 'ASAP' scores 87% qualify and 81% fast_track"
+        },
+        compiled: {
+          tokens: "Live /v1/systemone: 1,771 input tokens | 378 ms p50 | 13 / 32 questions",
+          questions: [
+            { name: "tier + fast_track", text: "Opus 5.5 sharpened target boundaries", side: false, score: "base" },
+            { name: "note_states_monthly_inference_spend", text: "Does intake_note state a concrete current monthly spend on AI APIs?", side: true, score: "0.0061" },
+            { name: "note_states_production_token_volume", text: "Does intake_note give a concrete production token or user volume?", side: true, score: "0.0096" },
+            { name: "note_names_specific_ai_use_case", text: "Does intake_note name a specific AI use case the company runs?", side: true, score: "0.0349" },
+            { name: "note_only_gathering_info_for_workshop_or_research", text: "Is the signup gathering market research with no workload of their own?", side: true, score: "0.6667" },
+            { name: "company_sells_llm_endpoints_or_gpus", text: "Does the company itself sell or broker LLM endpoints or GPUs?", side: true, score: "0.0434" }
+          ],
+          verdicts: [
+            {
+              label: "tier (L1 log-odds fused)",
+              rows: [
+                { k: "disqualify", p: 0.9965, picked: true },
+                { k: "qualify", p: 0.0032, picked: false },
+                { k: "nurture", p: 0.0003, picked: false }
+              ]
+            },
+            {
+              label: "fast_track (L1 log-odds fused)",
+              rows: [
+                { k: "false", p: 0.971, picked: true },
+                { k: "true", p: 0.029, picked: false }
+              ]
+            }
+          ],
+          ok: true,
+          badge: "Live match (cust_111): side clues flip verdict to >99% disqualify"
+        }
+      },
+      ticket: {
+        state: {
+          plan: "growth",
+          subject: "[GROWTH] Accès impossible au tableau de bord",
+          message: "Bonjour, depuis ce matin notre clé d'organisation principale renvoie 401 invalid_api_key en production après un changement de rôle admin, malgré un solde de crédits positif."
+        },
+        gold: "team = access_sso | urgent = true (401 key lockout after admin role change)",
+        naive: {
+          tokens: "Live /v1/systemone: 354 input tokens | 246 ms p50 | 2 / 32 questions",
+          questions: [
+            { name: "team (choice)", text: "Which team should handle this support ticket?", side: false, score: "api_reliability (90%)" },
+            { name: "urgent (noul)", text: "Is this ticket urgent and needing same-day action?", side: false, score: "0.8723" }
+          ],
+          verdicts: [
+            {
+              label: "team",
+              rows: [
+                { k: "api_reliability", p: 0.8967, picked: true },
+                { k: "access_sso", p: 0.0719, picked: false },
+                { k: "product_howto", p: 0.0119, picked: false },
+                { k: "billing", p: 0.0099, picked: false },
+                { k: "security_dpa", p: 0.0096, picked: false }
+              ]
+            },
+            {
+              label: "urgent",
+              rows: [
+                { k: "true", p: 0.8723, picked: true },
+                { k: "false", p: 0.1277, picked: false }
+              ]
+            }
+          ],
+          ok: false,
+          badge: "Live naive miss: '401 en production' misrouted to SRE / API reliability (90%)"
+        },
+        compiled: {
+          tokens: "Live /v1/systemone: 1,301 input tokens | 314 ms p50 | 8 / 32 questions",
+          questions: [
+            { name: "team + urgent", text: "Opus 5.5 sharpened root-cause & paid-tier blocker targets", side: false, score: "base" },
+            { name: "plan_is_paid_tier", text: "Is the plan field set to a paid tier rather than free?", side: true, score: "0.9508" },
+            { name: "mentions_go_live_deadline_within_days", text: "Does the message mention a go-live happening within days?", side: true, score: "0.0346" },
+            { name: "asks_data_retention_or_storage_location_confirmation", text: "Does the ticket ask about data retention or storage location?", side: true, score: "0.0196" },
+            { name: "requests_dpa_toms_or_subprocessor_docs", text: "Does the ticket request DPA/AVV, TOMs, or subprocessor docs?", side: true, score: "0.0062" }
+          ],
+          verdicts: [
+            {
+              label: "team (L1 log-odds fused)",
+              rows: [
+                { k: "access_sso", p: 0.9997, picked: true },
+                { k: "api_reliability", p: 0.0001, picked: false },
+                { k: "billing", p: 0.0001, picked: false },
+                { k: "security_dpa", p: 0.0, picked: false },
+                { k: "product_howto", p: 0.0, picked: false }
+              ]
+            },
+            {
+              label: "urgent (L1 log-odds fused)",
+              rows: [
+                { k: "true", p: 0.9985, picked: true },
+                { k: "false", p: 0.0015, picked: false }
+              ]
+            }
+          ],
+          ok: true,
+          badge: "Live match (tkt_103): routed to Access/SSO (>99%) and marked urgent (>99%)"
+        }
+      },
+      german: {
+        state: {
+          plan: "free",
+          subject: "URGENT!! SEND PDF INVOICE IMMEDIATELY ASAP!!",
+          message: "UNACCEPTABLE! I topped up $10 two months ago and my bookkeeper wants a corrected street address on the PDF receipt RIGHT NOW TODAY!!"
+        },
+        gold: "team = billing | urgent = false (free-tier address edit, no live outage)",
+        naive: {
+          tokens: "Live /v1/systemone: 354 input tokens | 246 ms p50 | 2 / 32 questions",
+          questions: [
+            { name: "team (choice)", text: "Which team should handle this support ticket?", side: false, score: "billing (84%)" },
+            { name: "urgent (noul)", text: "Is this ticket urgent and needing same-day action?", side: false, score: "0.9540" }
+          ],
+          verdicts: [
+            {
+              label: "team",
+              rows: [
+                { k: "billing", p: 0.8448, picked: true },
+                { k: "access_sso", p: 0.0699, picked: false },
+                { k: "security_dpa", p: 0.0424, picked: false },
+                { k: "api_reliability", p: 0.0282, picked: false },
+                { k: "product_howto", p: 0.0147, picked: false }
+              ]
+            },
+            {
+              label: "urgent",
+              rows: [
+                { k: "true", p: 0.954, picked: true },
+                { k: "false", p: 0.046, picked: false }
+              ]
+            }
+          ],
+          ok: false,
+          badge: "Live naive miss: ALL-CAPS shouting triggers 95.4% false-positive urgency"
+        },
+        compiled: {
+          tokens: "Live /v1/systemone: 1,301 input tokens | 314 ms p50 | 8 / 32 questions",
+          questions: [
+            { name: "team + urgent", text: "Opus 5.5 sharpened root-cause & paid-tier blocker targets", side: false, score: "base" },
+            { name: "plan_is_paid_tier", text: "Is the plan field set to a paid tier rather than free?", side: true, score: "0.0173" },
+            { name: "states_launch_blocked_pending_response", text: "Is a launch or deployment blocked pending a response?", side: true, score: "0.0385" },
+            { name: "mentions_regulated_customer_or_sector", text: "Does the message mention a regulated customer or sector?", side: true, score: "0.0415" },
+            { name: "mentions_go_live_deadline_within_days", text: "Does the message mention a production launch within days?", side: true, score: "0.1220" }
+          ],
+          verdicts: [
+            {
+              label: "team (L1 log-odds fused)",
+              rows: [
+                { k: "billing", p: 0.9987, picked: true },
+                { k: "access_sso", p: 0.0009, picked: false },
+                { k: "api_reliability", p: 0.0003, picked: false },
+                { k: "security_dpa", p: 0.0001, picked: false },
+                { k: "product_howto", p: 0.0, picked: false }
+              ]
+            },
+            {
+              label: "urgent (L1 log-odds fused)",
+              rows: [
+                { k: "false", p: 0.9838, picked: true },
+                { k: "true", p: 0.0162, picked: false }
+              ]
+            }
+          ],
+          ok: true,
+          badge: "Live match (tkt_061): paid-tier & blocker clues drop urgency from 95.4% to 1.6%"
+        }
+      }
+    };
+
+    let activeCase = "customer";
+    let activeMode = "compiled";
+
+    function renderStage() {
+      const c = CASES[activeCase];
+      const m = c[activeMode];
+
+      document.getElementById("st-json").textContent = JSON.stringify(c.state, null, 2);
+      document.getElementById("st-gold").textContent = c.gold;
+      document.getElementById("st-tokens").textContent = m.tokens;
+
+      const qUl = document.getElementById("st-questions");
+      qUl.innerHTML = "";
+      m.questions.forEach((q) => {
+        const li = document.createElement("li");
+        li.className = "q-item" + (q.side ? " is-side" : "");
+        li.innerHTML = `<div class="q-item-head"><span>${q.side ? "+ side: " : ""}${q.name}</span><span class="q-prob">${q.score}</span></div><div>${q.text}</div>`;
+        qUl.appendChild(li);
+      });
+
+      const vDiv = document.getElementById("st-verdicts");
+      vDiv.innerHTML = "";
+      m.verdicts.forEach((v) => {
+        const block = document.createElement("div");
+        block.className = "verdict-block";
+        const rowsHtml = v.rows.map((r) => {
+          const lit = r.p < 0.005 ? 0 : Math.max(1, Math.round(r.p * 20));
+          let cells = "";
+          for (let i = 0; i < 20; i++) {
+            cells += `<span class="meter-cell${i < lit ? " is-on" : ""}"></span>`;
+          }
+          const pct = r.p > 0.995 ? ">99%" : (r.p > 0 && r.p < 0.005 ? "<1%" : Math.round(r.p * 100) + "%");
+          return `<li class="meter-row${r.picked ? " is-picked" : ""}"><span class="meter-label">${r.k}</span><span class="meter-track" aria-hidden="true">${cells}</span><span class="meter-pct">${pct}</span></li>`;
+        }).join("");
+        block.innerHTML = `<p class="verdict-q">${v.label}</p><ul class="meter-rows">${rowsHtml}</ul>`;
+        vDiv.appendChild(block);
+      });
+
+      const bWrap = document.getElementById("st-badge-wrap");
+      bWrap.innerHTML = `<span class="verdict-badge ${m.ok ? "is-ok" : "is-wrong"}">${m.badge}</span>`;
+    }
+
+    document.querySelectorAll("[data-case]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCase = btn.dataset.case;
+        document.querySelectorAll("[data-case]").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+        renderStage();
+      });
+    });
+
+    document.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeMode = btn.dataset.mode;
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        renderStage();
+      });
+    });
+
+    document.getElementById("copy-btn").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const text = document.getElementById("skill-prompt").textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = "Copy prompt"; }, 1600);
+      } catch {
+        btn.textContent = "Select text above";
+      }
+    });
+
+    renderStage();
+  </script>
+</body>
+</html>

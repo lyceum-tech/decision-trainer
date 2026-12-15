@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "decision-trainer"
+version = "0.1.0"
+description = "Train System One decision models (Clef, Clef Flash, Jev, Bison) purely on the text level using Opus 5.5, side questions, and sparse probability weighting."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Lyceum Technology", email = "engineering@lyceum.technology" }]
+keywords = ["decision-models", "system-one", "clef", "dspy", "prompt-optimization", "side-questions"]
+dependencies = []
+
+[project.optional-dependencies]
+dspy = ["dspy>=3.0.0", "dspy-side-questions>=0.1.0"]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+decision-trainer = "decision_trainer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
