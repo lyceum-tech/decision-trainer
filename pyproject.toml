@@ -5,13 +5,39 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "decision-trainer"
 version = "0.1.0"
-description = "Train System One decision models (Clef, Clef Flash, Jev, Bison) purely on the text level using Opus 5.5, side questions, and sparse probability weighting."
+description = "Train System One decision models (Clef and Clef Flash) on the text level using Claude Opus 5.5, side questions, and sparse probability weights."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 authors = [{ name = "Lyceum Technology", email = "engineering@lyceum.technology" }]
-keywords = ["decision-models", "system-one", "clef", "dspy", "prompt-optimization", "side-questions"]
+keywords = [
+  "decision-models",
+  "system-one",
+  "clef",
+  "calibration",
+  "dspy",
+  "prompt-optimization",
+  "side-questions",
+  "agent-skills",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/lyceum-tech/decision-trainer"
+Documentation = "https://docs.lyceum.technology/docs/inference/train-decision-models"
+Repository = "https://github.com/lyceum-tech/decision-trainer"
+Issues = "https://github.com/lyceum-tech/decision-trainer/issues"
 
 [project.optional-dependencies]
 dspy = ["dspy>=3.0.0", "dspy-side-questions>=0.1.0"]
